@@ -11,8 +11,8 @@
 	<groupId>com.core</groupId>
 	<artifactId>redmo</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
+	<name>RedMo</name>
+	<description>A visualization tool for your Redis - add, update, delete, and manage keys through a UI.</description>
 	<url/>
 	<licenses>
 		<license/>

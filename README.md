@@ -1,6 +1,6 @@
 # RedMo
 
-A Redis connection manager: store connection profiles, test/connect to them, and browse keys and values in a web UI.
+A visualization tool for your Redis — add, update, delete, and manage keys through a UI.
 
 - **Backend** — Spring Boot 4 (Java 17) + MySQL + Lettuce
 - **Frontend** — React + Vite + TypeScript

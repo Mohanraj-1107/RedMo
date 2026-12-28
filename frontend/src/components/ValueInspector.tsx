@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { mutateKey, removeKey, errorMessage } from '../api';
-import { CopyIcon, TrashIcon, PlusIcon, CheckIcon, PencilIcon, CloseIcon } from './Icons';
+import { CopyIcon, TrashIcon, PlusIcon, CheckIcon, PencilIcon, CloseIcon, ClockIcon } from './Icons';
+import TagInput from './TagInput';
 import type { KeyInfo, KeyMutationInput } from '../types';
 
 interface Props {
@@ -16,18 +17,61 @@ function serialized(info: KeyInfo): string {
   return JSON.stringify(info.value, null, 2);
 }
 
+function formatTtl(s: number): string {
+  if (s < 0) return 'no expiry';
+  if (s === 0) return 'expired';
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return m > 0 ? `${m}m ${sec}s` : `${sec}s`;
+}
+
+function parseFields(entries: string[]): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const entry of entries) {
+    const idx = entry.indexOf('=');
+    if (idx <= 0) continue;
+    const field = entry.slice(0, idx).trim();
+    if (field) fields[field] = entry.slice(idx + 1).trim();
+  }
+  return fields;
+}
+
+function parseMembers(entries: string[]): { member: string; score: number }[] {
+  const members: { member: string; score: number }[] = [];
+  for (const entry of entries) {
+    const idx = entry.indexOf('=');
+    if (idx <= 0) continue;
+    const member = entry.slice(0, idx).trim();
+    const score = Number(entry.slice(idx + 1).trim());
+    if (member && !Number.isNaN(score)) members.push({ member, score });
+  }
+  return members;
+}
+
 export default function ValueInspector({ connectionId, keyName, info, notify, onChanged }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // add-operation inputs
-  const [listValue, setListValue] = useState('');
-  const [setValue, setSetValue] = useState('');
-  const [hashField, setHashField] = useState('');
-  const [hashValue, setHashValue] = useState('');
-  const [zMember, setZMember] = useState('');
-  const [zScore, setZScore] = useState('');
+  // multi-add tag values
+  const [listValues, setListValues] = useState<string[]>([]);
+  const [setValues, setSetValues] = useState<string[]>([]);
+  const [hashEntries, setHashEntries] = useState<string[]>([]);
+  const [zsetEntries, setZsetEntries] = useState<string[]>([]);
+
+  // live TTL countdown
+  const [ttlRemaining, setTtlRemaining] = useState<number | null>(null);
+  useEffect(() => {
+    if (!info || info.ttl < 0) {
+      setTtlRemaining(info?.ttl ?? null);
+      return;
+    }
+    setTtlRemaining(info.ttl);
+    const id = setInterval(() => {
+      setTtlRemaining((t) => (t !== null && t > 0 ? t - 1 : t));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [info]);
 
   async function run(op: KeyMutationInput, success: string) {
     setBusy(true);
@@ -72,6 +116,43 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
     setEditing(false);
   }
 
+  function pushList(side: 'lpush' | 'rpush') {
+    if (listValues.length === 0) {
+      notify('error', 'Add at least one element');
+      return;
+    }
+    const n = listValues.length;
+    run({ key: keyName, op: side, values: listValues }, `${side === 'lpush' ? 'Prepended' : 'Appended'} ${n} element(s)`).then(() => setListValues([]));
+  }
+
+  function addSet() {
+    if (setValues.length === 0) {
+      notify('error', 'Add at least one member');
+      return;
+    }
+    const n = setValues.length;
+    run({ key: keyName, op: 'sadd', values: setValues }, `Added ${n} member(s) to set`).then(() => setSetValues([]));
+  }
+
+  function setHashFields() {
+    const fields = parseFields(hashEntries);
+    if (Object.keys(fields).length === 0) {
+      notify('error', 'Add fields as "field=value"');
+      return;
+    }
+    const n = Object.keys(fields).length;
+    run({ key: keyName, op: 'hset', hashFields: fields }, `Set ${n} field(s)`).then(() => setHashEntries([]));
+  }
+
+  function addZsetMembers() {
+    const members = parseMembers(zsetEntries);
+    if (members.length === 0) {
+      notify('error', 'Add members as "member=score"');
+      return;
+    }
+    run({ key: keyName, op: 'zadd', zsetMembers: members }, `Added ${members.length} member(s)`).then(() => setZsetEntries([]));
+  }
+
   return (
     <div className="value-inner">
       <div className="value-head">
@@ -80,7 +161,9 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
           <span className={`badge type-${info.type}`}>{info.type}</span>
         </div>
         <div className="value-actions">
-          <span className="ttl">{info.ttl === -1 ? 'no expiry' : `TTL ${info.ttl}s`}</span>
+          <span className="ttl" title="Time to live">
+            <ClockIcon size={13} /> {formatTtl(ttlRemaining ?? info.ttl)}
+          </span>
           <button className="icon-btn" title="Copy" onClick={handleCopy}>
             <CopyIcon size={15} />
           </button>
@@ -147,28 +230,22 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
               </ol>
             )}
           </div>
-          <div className="op-row">
-            <input value={listValue} onChange={(e) => setListValue(e.target.value)} placeholder="New element" />
-            <button
-              className="btn btn-sm"
-              disabled={busy || !listValue.trim()}
-              onClick={() => {
-                const v = listValue.trim();
-                run({ key: keyName, op: 'lpush', values: [v] }, `Prepend "${v}" to list`).then(() => setListValue(''));
-              }}
-            >
-              Prepend
-            </button>
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={busy || !listValue.trim()}
-              onClick={() => {
-                const v = listValue.trim();
-                run({ key: keyName, op: 'rpush', values: [v] }, `Append "${v}" to list`).then(() => setListValue(''));
-              }}
-            >
-              Append
-            </button>
+          <div className="op-col">
+            <TagInput
+              values={listValues}
+              onChange={setListValues}
+              placeholder="Add elements — press Enter"
+              allowDuplicates
+              disabled={busy}
+            />
+            <div className="op-row">
+              <button className="btn btn-sm" disabled={busy} onClick={() => pushList('lpush')}>
+                Prepend
+              </button>
+              <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => pushList('rpush')}>
+                <PlusIcon size={14} /> Append
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -195,17 +272,15 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
               </div>
             )}
           </div>
-          <div className="op-row">
-            <input value={setValue} onChange={(e) => setSetValue(e.target.value)} placeholder="New member" />
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={busy || !setValue.trim()}
-              onClick={() => {
-                const v = setValue.trim();
-                run({ key: keyName, op: 'sadd', values: [v] }, `Added "${v}" to set`).then(() => setSetValue(''));
-              }}
-            >
-              <PlusIcon size={14} /> Add member
+          <div className="op-col">
+            <TagInput
+              values={setValues}
+              onChange={setSetValues}
+              placeholder="Add members — press Enter"
+              disabled={busy}
+            />
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={addSet}>
+              <PlusIcon size={14} /> Add members
             </button>
           </div>
         </div>
@@ -234,21 +309,15 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
               </div>
             )}
           </div>
-          <div className="op-row op-row-pair">
-            <input value={hashField} onChange={(e) => setHashField(e.target.value)} placeholder="field" />
-            <input value={hashValue} onChange={(e) => setHashValue(e.target.value)} placeholder="value" />
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={busy || !hashField.trim()}
-              onClick={() => {
-                const f = hashField.trim();
-                run({ key: keyName, op: 'hset', field: f, value: hashValue }, `Set field "${f}"`).then(() => {
-                  setHashField('');
-                  setHashValue('');
-                });
-              }}
-            >
-              <PlusIcon size={14} /> Set field
+          <div className="op-col">
+            <TagInput
+              values={hashEntries}
+              onChange={setHashEntries}
+              placeholder='Add fields "field=value" — press Enter'
+              disabled={busy}
+            />
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={setHashFields}>
+              <PlusIcon size={14} /> Set fields
             </button>
           </div>
         </div>
@@ -277,27 +346,15 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
               </div>
             )}
           </div>
-          <div className="op-row op-row-pair">
-            <input value={zMember} onChange={(e) => setZMember(e.target.value)} placeholder="member" />
-            <input
-              value={zScore}
-              onChange={(e) => setZScore(e.target.value)}
-              placeholder="score"
-              type="number"
+          <div className="op-col">
+            <TagInput
+              values={zsetEntries}
+              onChange={setZsetEntries}
+              placeholder='Add members "member=score" — press Enter'
+              disabled={busy}
             />
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={busy || !zMember.trim() || zScore === ''}
-              onClick={() => {
-                const m = zMember.trim();
-                const s = Number(zScore);
-                run({ key: keyName, op: 'zadd', member: m, score: s }, `Set "${m}" → ${s}`).then(() => {
-                  setZMember('');
-                  setZScore('');
-                });
-              }}
-            >
-              <PlusIcon size={14} /> Add member
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={addZsetMembers}>
+              <PlusIcon size={14} /> Add members
             </button>
           </div>
         </div>

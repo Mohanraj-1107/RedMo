@@ -105,11 +105,21 @@ export function CheckIcon(props: IconProps) {
   );
 }
 
-export function KeyIcon(props: IconProps) {
+export function FileIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
-      <circle cx="7.5" cy="15.5" r="4.5" />
-      <path d="m11 12 9-9M17 6l3 3M14 9l2 2" />
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <path d="M16 13H8M16 17H8M10 9H8" />
+    </svg>
+  );
+}
+
+export function ClockIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
     </svg>
   );
 }

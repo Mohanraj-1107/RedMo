@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { DatabaseIcon, PlusIcon, PencilIcon, TrashIcon, SunIcon, MoonIcon } from './Icons';
+import Pagination from './Pagination';
 import type { Connection } from '../types';
 import type { Theme } from '../App';
 
@@ -15,6 +17,7 @@ interface Props {
 }
 
 const statusLabel: Record<string, string> = { UP: 'Connected', DOWN: 'Disconnected', ISSUE: 'Issue' };
+const PAGE_SIZE = 10;
 
 export default function Sidebar({
   connections,
@@ -27,6 +30,11 @@ export default function Sidebar({
   onEdit,
   onDelete,
 }: Props) {
+  const [page, setPage] = useState(0);
+  const totalPages = Math.max(1, Math.ceil(connections.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages - 1);
+  const pageConnections = connections.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -54,7 +62,7 @@ export default function Sidebar({
           <p className="muted sidebar-empty">No connections yet.</p>
         )}
         <ul className="conn-list">
-          {connections.map((c) => {
+          {pageConnections.map((c) => {
             const status = c.connectionStatus ?? 'DOWN';
             return (
               <li
@@ -95,6 +103,12 @@ export default function Sidebar({
           })}
         </ul>
       </div>
+
+      {connections.length > PAGE_SIZE && (
+        <div className="sidebar-pagination">
+          <Pagination page={currentPage} totalPages={totalPages} onPageChange={setPage} />
+        </div>
+      )}
 
       <div className="sidebar-footer">
         <button className="theme-toggle" onClick={onToggleTheme}>

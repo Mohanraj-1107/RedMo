@@ -705,6 +705,9 @@ body {
 }
 
 .ttl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   font-size: 0.75rem;
   color: var(--muted);
   margin-right: 0.25rem;
@@ -816,6 +819,16 @@ body {
   min-width: 0;
 }
 
+.op-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.op-col .btn {
+  align-self: flex-start;
+}
+
 .edit-value {
   display: flex;
   flex-direction: column;
@@ -856,6 +869,77 @@ body {
 }
 
 .chip-x:hover {
+  color: var(--danger);
+}
+
+.tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.35rem 0.5rem;
+  min-height: 42px;
+  cursor: text;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tag-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.tag-input input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 90px;
+  border: none;
+  background: transparent;
+  padding: 0.15rem 0;
+  box-shadow: none;
+  font-size: 0.88rem;
+}
+
+.tag-input input:focus {
+  outline: none;
+  border: none;
+  box-shadow: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.tag-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+
+.tag-x {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+.tag-x:hover {
   color: var(--danger);
 }
 
@@ -1171,4 +1255,41 @@ select option {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover);
   background-clip: content-box;
+}
+
+/* ============================================================
+   Pagination
+   ============================================================ */
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pagination-info {
+  font-size: 0.78rem;
+  color: var(--muted);
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.keys-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--border-soft);
+}
+
+.keys-count {
+  font-size: 0.75rem;
+}
+
+.sidebar-pagination {
+  padding: 0.5rem 0.5rem 0;
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  justify-content: center;
 }

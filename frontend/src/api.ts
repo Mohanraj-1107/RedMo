@@ -55,7 +55,7 @@ export async function testUnsaved(input: ConnectionInput): Promise<TestResult> {
   return data as TestResult;
 }
 
-export async function listKeys(id: number, pattern?: string, limit = 200): Promise<KeyEntry[]> {
+export async function listKeys(id: number, pattern?: string, limit = 1000): Promise<KeyEntry[]> {
   const { data } = await http.get(`/connection/${id}/keys`, {
     params: { pattern: pattern || '*', limit },
   });

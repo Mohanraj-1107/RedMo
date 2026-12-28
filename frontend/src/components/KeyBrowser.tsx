@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listKeys, getKey, removeKey, errorMessage } from '../api';
-import { RefreshIcon, SearchIcon, PlusIcon, KeyIcon, TrashIcon } from './Icons';
+import { RefreshIcon, SearchIcon, PlusIcon, FileIcon, TrashIcon } from './Icons';
 import AddKeyModal from './AddKeyModal';
 import ValueInspector from './ValueInspector';
+import Pagination from './Pagination';
 import type { Connection, KeyEntry, KeyInfo } from '../types';
 
 interface Props {
@@ -10,9 +11,12 @@ interface Props {
   notify: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
+const PAGE_SIZE = 50;
+
 export default function KeyBrowser({ connection, notify }: Props) {
   const [keys, setKeys] = useState<KeyEntry[]>([]);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [info, setInfo] = useState<KeyInfo | null>(null);
   const [loadingKeys, setLoadingKeys] = useState(false);
@@ -38,6 +42,9 @@ export default function KeyBrowser({ connection, notify }: Props) {
 
   const term = search.trim().toLowerCase();
   const filtered = term ? keys.filter((k) => k.name.toLowerCase().includes(term)) : keys;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages - 1);
+  const pageKeys = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
   async function openKey(key: string) {
     setSelected(key);
@@ -95,7 +102,10 @@ export default function KeyBrowser({ connection, notify }: Props) {
             <SearchIcon size={15} />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(0);
+              }}
               placeholder="Search keys…"
             />
             {search && (
@@ -120,9 +130,9 @@ export default function KeyBrowser({ connection, notify }: Props) {
           {!loadingKeys && keys.length > 0 && filtered.length === 0 && (
             <li className="muted key-empty">No keys match "{search}".</li>
           )}
-          {filtered.map((k) => (
+          {pageKeys.map((k) => (
             <li key={k.name} className={selected === k.name ? 'active' : ''} onClick={() => openKey(k.name)}>
-              <KeyIcon size={14} />
+              <FileIcon size={14} />
               <span className="mono key-name">{k.name}</span>
               <span className={`badge key-type type-${k.type}`}>{k.type}</span>
               <button
@@ -138,12 +148,19 @@ export default function KeyBrowser({ connection, notify }: Props) {
             </li>
           ))}
         </ul>
+
+        {!loadingKeys && filtered.length > PAGE_SIZE && (
+          <div className="keys-footer">
+            <span className="muted keys-count">{filtered.length} keys</span>
+            <Pagination page={currentPage} totalPages={totalPages} onPageChange={setPage} />
+          </div>
+        )}
       </div>
 
       <div className="value-col">
         {!selected && (
           <div className="empty-state">
-            <KeyIcon size={40} />
+            <FileIcon size={40} />
             <p>Select a key to inspect its value</p>
           </div>
         )}

@@ -81,4 +81,6 @@ export interface KeyMutationInput {
   member?: string;
   score?: number;
   ttl?: number;
+  hashFields?: Record<string, string>;
+  zsetMembers?: ScoredMember[];
 }

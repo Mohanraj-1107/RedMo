@@ -266,13 +266,21 @@ public class RedisService {
 				});
 			}
 			case "hset" -> {
-				if (isBlank(request.field())) {
-					throw badRequest("field is required");
+				Map<String, String> fields = request.hashFields();
+				if (fields != null && !fields.isEmpty()) {
+					withConnection(connection, sync -> {
+						sync.hset(key, fields);
+						return null;
+					});
+				} else {
+					if (isBlank(request.field())) {
+						throw badRequest("field is required");
+					}
+					withConnection(connection, sync -> {
+						sync.hset(key, request.field(), request.value() == null ? "" : request.value());
+						return null;
+					});
 				}
-				withConnection(connection, sync -> {
-					sync.hset(key, request.field(), request.value() == null ? "" : request.value());
-					return null;
-				});
 			}
 			case "hdel" -> {
 				List<String> fields = requireNonEmpty(request.values(), "fields are required");
@@ -282,16 +290,26 @@ public class RedisService {
 				});
 			}
 			case "zadd" -> {
-				if (isBlank(request.member())) {
-					throw badRequest("member is required");
+				List<KeyValueResponse.ScoredMember> members = request.zsetMembers();
+				if (members != null && !members.isEmpty()) {
+					withConnection(connection, sync -> {
+						for (KeyValueResponse.ScoredMember m : members) {
+							sync.zadd(key, m.score(), m.member());
+						}
+						return null;
+					});
+				} else {
+					if (isBlank(request.member())) {
+						throw badRequest("member is required");
+					}
+					if (request.score() == null) {
+						throw badRequest("score is required");
+					}
+					withConnection(connection, sync -> {
+						sync.zadd(key, request.score(), request.member());
+						return null;
+					});
 				}
-				if (request.score() == null) {
-					throw badRequest("score is required");
-				}
-				withConnection(connection, sync -> {
-					sync.zadd(key, request.score(), request.member());
-					return null;
-				});
 			}
 			case "zrem" -> {
 				List<String> members = requireNonEmpty(request.values(), "members are required");

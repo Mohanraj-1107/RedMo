@@ -39,7 +39,8 @@ public class ConnectionService {
 
 	public Map<String, Object> createConnection(ConnectionRequest request) {
 		validateCreate(request);
-		if (connectionRepo.findByPortAndHost(request.port(), request.host()).isPresent()) {
+		String host = normalizeHost(request.host());
+		if (connectionRepo.findByPortAndHost(request.port(), host).isPresent()) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT,
 					"connection already exists with given Port and Host");
 		}
@@ -71,7 +72,7 @@ public class ConnectionService {
 			existing.setConnectionName(request.connectionName());
 		}
 		if (!isBlank(request.host())) {
-			existing.setHost(request.host());
+			existing.setHost(normalizeHost(request.host()));
 		}
 		if (request.port() != null) {
 			if (request.port() < 1 || request.port() > 65535) {
@@ -168,11 +169,27 @@ public class ConnectionService {
 	private Connections toEntity(ConnectionRequest request) {
 		Connections connection = new Connections();
 		connection.setConnectionName(request.connectionName());
-		connection.setHost(request.host());
+		connection.setHost(normalizeHost(request.host()));
 		connection.setPort(request.port() == null ? 0 : request.port());
 		connection.setRedisUserName(request.redisUserName());
 		connection.setRedisPassword(request.redisPassword());
 		return connection;
+	}
+
+	/**
+	 * Canonicalise a host so that loopback aliases are treated as the same
+	 * host (e.g. {@code localhost} -> {@code 127.0.0.1}). This also avoids
+	 * IPv6 resolution issues when {@code localhost} is used for connecting.
+	 */
+	private String normalizeHost(String host) {
+		if (host == null) {
+			return null;
+		}
+		String h = host.trim().toLowerCase();
+		if ("localhost".equals(h) || "::1".equals(h) || "[::1]".equals(h)) {
+			return "127.0.0.1";
+		}
+		return h;
 	}
 
 	private boolean isBlank(String value) {

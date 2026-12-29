@@ -1,5 +1,6 @@
 package com.core.redmo.controller;
 
+import com.core.redmo.dto.DeleteKeysRequest;
 import com.core.redmo.dto.KeyCreateRequest;
 import com.core.redmo.dto.KeyEntry;
 import com.core.redmo.dto.KeyMutationRequest;
@@ -88,6 +89,17 @@ public class RedisController {
 			@RequestParam String key) {
 		Connections connection = connectionService.getById(connectionId);
 		long deleted = redisService.deleteKey(connection, key);
+		Map<String, Object> body = new HashMap<>();
+		body.put("status", "success");
+		body.put("deleted", deleted);
+		return ResponseEntity.ok(body);
+	}
+
+	@PostMapping("/keys/delete")
+	public ResponseEntity<Map<String, Object>> deleteKeys(@PathVariable Long connectionId,
+			@RequestBody DeleteKeysRequest request) {
+		Connections connection = connectionService.getById(connectionId);
+		long deleted = redisService.deleteKeys(connection, request.keys());
 		Map<String, Object> body = new HashMap<>();
 		body.put("status", "success");
 		body.put("deleted", deleted);

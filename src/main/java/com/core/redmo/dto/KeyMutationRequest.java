@@ -16,6 +16,12 @@ import java.util.Map;
  *   <li>{@code hdel} -> {@code values} (fields)</li>
  *   <li>{@code zadd} -> single: {@code member} + {@code score}; multi: {@code zsetMembers}</li>
  *   <li>{@code zrem} -> {@code values} (members)</li>
+ *   <li>{@code rename} -> {@code newKey}</li>
+ *   <li>{@code copy} -> {@code newKey} (duplicate the key)</li>
+ *   <li>{@code expire} -> {@code ttl} seconds</li>
+ *   <li>{@code persist} -> remove expiry</li>
+ *   <li>{@code incr} -> {@code amount} (default 1)</li>
+ *   <li>{@code decr} -> {@code amount} (default 1)</li>
  * </ul>
  */
 public record KeyMutationRequest(
@@ -28,5 +34,7 @@ public record KeyMutationRequest(
 		Double score,
 		Long ttl,
 		Map<String, String> hashFields,
-		List<KeyValueResponse.ScoredMember> zsetMembers) {
+		List<KeyValueResponse.ScoredMember> zsetMembers,
+		String newKey,
+		Long amount) {
 }

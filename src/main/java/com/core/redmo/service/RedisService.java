@@ -318,6 +318,58 @@ public class RedisService {
 					return null;
 				});
 			}
+			case "rename" -> {
+				if (isBlank(request.newKey())) {
+					throw badRequest("new key name is required");
+				}
+				withConnection(connection, sync -> {
+					sync.rename(key, request.newKey());
+					return null;
+				});
+			}
+			case "copy" -> {
+				if (isBlank(request.newKey())) {
+					throw badRequest("destination key name is required");
+				}
+				// COPY needs Redis 6.2+; DUMP/RESTORE works on any version and
+				// preserves the value and TTL.
+				withConnection(connection, sync -> {
+					byte[] dump = sync.dump(key);
+					if (dump == null) {
+						throw new ResponseStatusException(HttpStatus.NOT_FOUND, "key does not exist: " + key);
+					}
+					long ttl = sync.ttl(key);
+					sync.restore(request.newKey(), ttl > 0 ? ttl * 1000 : 0, dump);
+					return null;
+				});
+			}
+			case "expire" -> {
+				if (request.ttl() == null || request.ttl() <= 0) {
+					throw badRequest("ttl must be a positive number of seconds");
+				}
+				withConnection(connection, sync -> {
+					sync.expire(key, request.ttl());
+					return null;
+				});
+			}
+			case "persist" -> withConnection(connection, sync -> {
+				sync.persist(key);
+				return null;
+			});
+			case "incr" -> {
+				long amount = request.amount() == null ? 1 : request.amount();
+				withConnection(connection, sync -> {
+					sync.incrby(key, amount);
+					return null;
+				});
+			}
+			case "decr" -> {
+				long amount = request.amount() == null ? 1 : request.amount();
+				withConnection(connection, sync -> {
+					sync.decrby(key, amount);
+					return null;
+				});
+			}
 			default -> throw badRequest("unknown op: " + op);
 		}
 	}
@@ -325,6 +377,14 @@ public class RedisService {
 	public long deleteKey(Connections connection, String key) {
 		String k = requireKey(key);
 		return withConnection(connection, sync -> sync.del(k));
+	}
+
+	/** Delete multiple keys at once; returns the number of keys removed. */
+	public long deleteKeys(Connections connection, List<String> keys) {
+		if (keys == null || keys.isEmpty()) {
+			throw badRequest("keys are required");
+		}
+		return withConnection(connection, sync -> sync.del(keys.toArray(new String[0])));
 	}
 
 	/** Drop and close the cached client for a connection (call on update/delete). */

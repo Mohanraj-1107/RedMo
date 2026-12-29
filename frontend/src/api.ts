@@ -78,3 +78,7 @@ export async function mutateKey(id: number, input: KeyMutationInput): Promise<vo
 export async function removeKey(id: number, key: string): Promise<void> {
   await http.delete(`/connection/${id}/key`, { params: { key } });
 }
+
+export async function deleteKeys(id: number, keys: string[]): Promise<void> {
+  await http.post(`/connection/${id}/keys/delete`, { keys });
+}

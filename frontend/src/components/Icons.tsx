@@ -124,6 +124,49 @@ export function ClockIcon(props: IconProps) {
   );
 }
 
+export function RenameIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M5 5h14M12 5v14M8 19h8" />
+    </svg>
+  );
+}
+
+export function DuplicateIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M4 16V4a2 2 0 0 1 2-2h10" />
+      <path d="M14 11v6M11 14h6" />
+    </svg>
+  );
+}
+
+export function CheckSquareIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+export function ChevronLeftIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m15 18-6-6 6-6" />
+    </svg>
+  );
+}
+
+export function ChevronRightIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  );
+}
+
 export function ServerIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

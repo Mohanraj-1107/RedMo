@@ -69,7 +69,13 @@ export type KeyOp =
   | 'hset'
   | 'hdel'
   | 'zadd'
-  | 'zrem';
+  | 'zrem'
+  | 'rename'
+  | 'copy'
+  | 'expire'
+  | 'persist'
+  | 'incr'
+  | 'decr';
 
 /** Payload for a single type-specific mutation. */
 export interface KeyMutationInput {
@@ -83,4 +89,6 @@ export interface KeyMutationInput {
   ttl?: number;
   hashFields?: Record<string, string>;
   zsetMembers?: ScoredMember[];
+  newKey?: string;
+  amount?: number;
 }

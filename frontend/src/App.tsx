@@ -6,6 +6,7 @@ import ToastHost from './components/Toast';
 import type { ToastItem } from './components/Toast';
 import { PlugIcon, PencilIcon, TrashIcon, ServerIcon, DatabaseIcon } from './components/Icons';
 import { listConnections, connect, deleteConnection, errorMessage } from './api';
+import { useResize } from './hooks/useResize';
 import type { Connection } from './types';
 
 export type Theme = 'dark' | 'light';
@@ -18,6 +19,8 @@ export default function App() {
   const [editing, setEditing] = useState<Connection | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [busy, setBusy] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const { width: sidebarWidth, startDrag: startSidebarDrag } = useResize(264, 180, 480);
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       return localStorage.getItem('redmo-theme') === 'light' ? 'light' : 'dark';
@@ -98,6 +101,10 @@ export default function App() {
         activeId={activeId}
         loading={loading}
         theme={theme}
+        collapsed={collapsed}
+        width={sidebarWidth}
+        onResizeStart={startSidebarDrag}
+        onToggleCollapsed={() => setCollapsed((c) => !c)}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         onSelect={setActiveId}
         onNew={() => {

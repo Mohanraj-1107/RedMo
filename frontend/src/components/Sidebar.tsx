@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { DatabaseIcon, PlusIcon, PencilIcon, TrashIcon, SunIcon, MoonIcon } from './Icons';
+import type { MouseEvent } from 'react';
+import {
+  DatabaseIcon,
+  PlusIcon,
+  PencilIcon,
+  TrashIcon,
+  SunIcon,
+  MoonIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from './Icons';
 import Pagination from './Pagination';
 import type { Connection } from '../types';
 import type { Theme } from '../App';
@@ -9,6 +19,10 @@ interface Props {
   activeId: number | null;
   loading: boolean;
   theme: Theme;
+  collapsed: boolean;
+  width: number;
+  onResizeStart: (e: MouseEvent) => void;
+  onToggleCollapsed: () => void;
   onToggleTheme: () => void;
   onSelect: (id: number) => void;
   onNew: () => void;
@@ -24,6 +38,10 @@ export default function Sidebar({
   activeId,
   loading,
   theme,
+  collapsed,
+  width,
+  onResizeStart,
+  onToggleCollapsed,
   onToggleTheme,
   onSelect,
   onNew,
@@ -35,8 +53,45 @@ export default function Sidebar({
   const currentPage = Math.min(page, totalPages - 1);
   const pageConnections = connections.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
+  if (collapsed) {
+    return (
+      <aside className="sidebar collapsed">
+        <button className="sidebar-toggle" title="Expand sidebar" onClick={onToggleCollapsed}>
+          <ChevronRightIcon size={18} />
+        </button>
+        <div className="brand-mark">
+          <DatabaseIcon size={20} />
+        </div>
+        <button className="icon-btn new-mini" title="New connection" onClick={onNew}>
+          <PlusIcon size={18} />
+        </button>
+        <ul className="conn-list conn-list-mini">
+          {pageConnections.map((c) => {
+            const status = c.connectionStatus ?? 'DOWN';
+            return (
+              <li
+                key={c.connectionId}
+                className={`conn-mini ${activeId === c.connectionId ? 'active' : ''}`}
+                title={`${c.connectionName} · ${c.host}:${c.port} · ${statusLabel[status] ?? status}`}
+                onClick={() => onSelect(c.connectionId)}
+              >
+                <span className="conn-avatar">{c.connectionName.charAt(0).toUpperCase()}</span>
+                <span className={`status-dot ${status.toLowerCase()}`} />
+              </li>
+            );
+          })}
+        </ul>
+        <div className="sidebar-footer">
+          <button className="theme-toggle" title="Toggle theme" onClick={onToggleTheme}>
+            {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
+          </button>
+        </div>
+      </aside>
+    );
+  }
+
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" style={{ width }}>
       <div className="sidebar-brand">
         <span className="brand-mark">
           <DatabaseIcon size={20} />
@@ -45,6 +100,9 @@ export default function Sidebar({
           <span className="brand-name">RedMo</span>
           <span className="brand-tag">Redis Manager</span>
         </div>
+        <button className="sidebar-toggle" title="Collapse sidebar" onClick={onToggleCollapsed}>
+          <ChevronLeftIcon size={18} />
+        </button>
       </div>
 
       <button className="btn btn-primary btn-block" onClick={onNew}>
@@ -116,6 +174,7 @@ export default function Sidebar({
           <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
         </button>
       </div>
+      <div className="sidebar-resize-handle" onMouseDown={onResizeStart} />
     </aside>
   );
 }

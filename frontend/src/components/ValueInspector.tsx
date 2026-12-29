@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { mutateKey, removeKey, errorMessage } from '../api';
-import { CopyIcon, TrashIcon, PlusIcon, CheckIcon, PencilIcon, CloseIcon, ClockIcon } from './Icons';
+import { CopyIcon, TrashIcon, PlusIcon, CheckIcon, PencilIcon, CloseIcon, ClockIcon, RenameIcon, DuplicateIcon } from './Icons';
 import TagInput from './TagInput';
 import type { KeyInfo, KeyMutationInput } from '../types';
 
@@ -10,7 +10,10 @@ interface Props {
   info: KeyInfo;
   notify: (type: 'success' | 'error' | 'info', message: string) => void;
   onChanged: () => void;
+  onRenamed: (newKey: string) => void;
 }
+
+type KeyAction = null | 'rename' | 'duplicate' | 'ttl';
 
 function serialized(info: KeyInfo): string {
   if (info.type === 'string') return String(info.value ?? '');
@@ -23,6 +26,10 @@ function formatTtl(s: number): string {
   const m = Math.floor(s / 60);
   const sec = s % 60;
   return m > 0 ? `${m}m ${sec}s` : `${sec}s`;
+}
+
+function isInteger(s: string): boolean {
+  return /^-?\d+$/.test(s.trim());
 }
 
 function parseFields(entries: string[]): Record<string, string> {
@@ -48,7 +55,7 @@ function parseMembers(entries: string[]): { member: string; score: number }[] {
   return members;
 }
 
-export default function ValueInspector({ connectionId, keyName, info, notify, onChanged }: Props) {
+export default function ValueInspector({ connectionId, keyName, info, notify, onChanged, onRenamed }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,6 +65,11 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
   const [setValues, setSetValues] = useState<string[]>([]);
   const [hashEntries, setHashEntries] = useState<string[]>([]);
   const [zsetEntries, setZsetEntries] = useState<string[]>([]);
+
+  // key-level actions
+  const [action, setAction] = useState<KeyAction>(null);
+  const [actionValue, setActionValue] = useState('');
+  const [incrAmount, setIncrAmount] = useState('1');
 
   // live TTL countdown
   const [ttlRemaining, setTtlRemaining] = useState<number | null>(null);
@@ -78,6 +90,82 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
     try {
       await mutateKey(connectionId, op);
       notify('success', success);
+      onChanged();
+    } catch (e) {
+      notify('error', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startAction(a: KeyAction, value: string) {
+    setAction(a);
+    setActionValue(value);
+  }
+
+  async function doRename() {
+    const newName = actionValue.trim();
+    if (!newName || newName === keyName) {
+      setAction(null);
+      return;
+    }
+    setBusy(true);
+    try {
+      await mutateKey(connectionId, { key: keyName, op: 'rename', newKey: newName });
+      notify('success', `Renamed to "${newName}"`);
+      setAction(null);
+      onRenamed(newName);
+    } catch (e) {
+      notify('error', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doDuplicate() {
+    const dest = actionValue.trim();
+    if (!dest) {
+      notify('error', 'Enter a destination key name');
+      return;
+    }
+    setBusy(true);
+    try {
+      await mutateKey(connectionId, { key: keyName, op: 'copy', newKey: dest });
+      notify('success', `Duplicated to "${dest}"`);
+      setAction(null);
+      onChanged();
+    } catch (e) {
+      notify('error', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doExpire() {
+    const secs = Number(actionValue);
+    if (!actionValue || Number.isNaN(secs) || secs <= 0) {
+      notify('error', 'Enter a positive number of seconds');
+      return;
+    }
+    setBusy(true);
+    try {
+      await mutateKey(connectionId, { key: keyName, op: 'expire', ttl: secs });
+      notify('success', `TTL set to ${secs}s`);
+      setAction(null);
+      onChanged();
+    } catch (e) {
+      notify('error', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doPersist() {
+    setBusy(true);
+    try {
+      await mutateKey(connectionId, { key: keyName, op: 'persist' });
+      notify('success', 'Expiry removed');
+      setAction(null);
       onChanged();
     } catch (e) {
       notify('error', errorMessage(e));
@@ -153,6 +241,8 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
     run({ key: keyName, op: 'zadd', zsetMembers: members }, `Added ${members.length} member(s)`).then(() => setZsetEntries([]));
   }
 
+  const numeric = info.type === 'string' && isInteger(String(info.value ?? ''));
+
   return (
     <div className="value-inner">
       <div className="value-head">
@@ -161,10 +251,16 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
           <span className={`badge type-${info.type}`}>{info.type}</span>
         </div>
         <div className="value-actions">
-          <span className="ttl" title="Time to live">
+          <button className="ttl-btn" title="Set expiry" onClick={() => startAction('ttl', info.ttl > 0 ? String(info.ttl) : '')}>
             <ClockIcon size={13} /> {formatTtl(ttlRemaining ?? info.ttl)}
-          </span>
-          <button className="icon-btn" title="Copy" onClick={handleCopy}>
+          </button>
+          <button className="icon-btn" title="Rename key" onClick={() => startAction('rename', keyName)}>
+            <RenameIcon size={15} />
+          </button>
+          <button className="icon-btn" title="Duplicate key" onClick={() => startAction('duplicate', `${keyName}-copy`)}>
+            <DuplicateIcon size={15} />
+          </button>
+          <button className="icon-btn" title="Copy value" onClick={handleCopy}>
             <CopyIcon size={15} />
           </button>
           <button className="icon-btn danger" title="Delete key" onClick={handleDeleteKey}>
@@ -172,6 +268,31 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
           </button>
         </div>
       </div>
+
+      {action && (
+        <div className="key-action-panel">
+          {action === 'rename' && (
+            <>
+              <input value={actionValue} onChange={(e) => setActionValue(e.target.value)} placeholder="New key name" autoFocus />
+              <button className="btn btn-primary btn-sm" disabled={busy} onClick={doRename}>Rename</button>
+            </>
+          )}
+          {action === 'duplicate' && (
+            <>
+              <input value={actionValue} onChange={(e) => setActionValue(e.target.value)} placeholder="New key name" autoFocus />
+              <button className="btn btn-primary btn-sm" disabled={busy} onClick={doDuplicate}>Duplicate</button>
+            </>
+          )}
+          {action === 'ttl' && (
+            <>
+              <input type="number" value={actionValue} onChange={(e) => setActionValue(e.target.value)} placeholder="Seconds" autoFocus />
+              <button className="btn btn-primary btn-sm" disabled={busy} onClick={doExpire}>Set TTL</button>
+              <button className="btn btn-ghost btn-sm" disabled={busy} onClick={doPersist}>Persist</button>
+            </>
+          )}
+          <button className="btn btn-ghost btn-sm" onClick={() => setAction(null)}>Cancel</button>
+        </div>
+      )}
 
       {info.type === 'string' && (
         <div className="type-view">
@@ -201,6 +322,15 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
                   <PencilIcon size={14} /> Edit value
                 </button>
               </div>
+              {numeric && (
+                <div className="op-row numeric-ops">
+                  <button className="btn btn-sm" disabled={busy} onClick={() => run({ key: keyName, op: 'incr', amount: 1 }, 'Incremented by 1')}>+1</button>
+                  <button className="btn btn-sm" disabled={busy} onClick={() => run({ key: keyName, op: 'decr', amount: 1 }, 'Decremented by 1')}>−1</button>
+                  <input className="incr-amount" type="number" value={incrAmount} onChange={(e) => setIncrAmount(e.target.value)} />
+                  <button className="btn btn-sm" disabled={busy} onClick={() => run({ key: keyName, op: 'incr', amount: parseInt(incrAmount, 10) || 1 }, `Incremented by ${parseInt(incrAmount, 10) || 1}`)}>+n</button>
+                  <button className="btn btn-sm" disabled={busy} onClick={() => run({ key: keyName, op: 'decr', amount: parseInt(incrAmount, 10) || 1 }, `Decremented by ${parseInt(incrAmount, 10) || 1}`)}>−n</button>
+                </div>
+              )}
             </>
           )}
         </div>

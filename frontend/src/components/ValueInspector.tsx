@@ -251,19 +251,24 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
           <span className={`badge type-${info.type}`}>{info.type}</span>
         </div>
         <div className="value-actions">
-          <button className="ttl-btn" title="Set expiry" onClick={() => startAction('ttl', info.ttl > 0 ? String(info.ttl) : '')}>
+          <button
+            className="ttl-btn"
+            title="Set or remove key expiry"
+            aria-label={`Set or remove expiry; current TTL ${formatTtl(ttlRemaining ?? info.ttl)}`}
+            onClick={() => startAction('ttl', info.ttl > 0 ? String(info.ttl) : '')}
+          >
             <ClockIcon size={13} /> {formatTtl(ttlRemaining ?? info.ttl)}
           </button>
-          <button className="icon-btn" title="Rename key" onClick={() => startAction('rename', keyName)}>
+          <button className="icon-btn" title="Rename key" aria-label="Rename key" data-tooltip="Rename key" onClick={() => startAction('rename', keyName)}>
             <RenameIcon size={15} />
           </button>
-          <button className="icon-btn" title="Duplicate key" onClick={() => startAction('duplicate', `${keyName}-copy`)}>
+          <button className="icon-btn" title="Duplicate key" aria-label="Duplicate key" data-tooltip="Duplicate key" onClick={() => startAction('duplicate', `${keyName}-copy`)}>
             <DuplicateIcon size={15} />
           </button>
-          <button className="icon-btn" title="Copy value" onClick={handleCopy}>
+          <button className="icon-btn" title="Copy value" aria-label="Copy value" data-tooltip="Copy value" onClick={handleCopy}>
             <CopyIcon size={15} />
           </button>
-          <button className="icon-btn danger" title="Delete key" onClick={handleDeleteKey}>
+          <button className="icon-btn danger" title="Delete key" aria-label="Delete key" data-tooltip="Delete key" onClick={handleDeleteKey}>
             <TrashIcon size={15} />
           </button>
         </div>
@@ -326,7 +331,13 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
                 <div className="op-row numeric-ops">
                   <button className="btn btn-sm" disabled={busy} onClick={() => run({ key: keyName, op: 'incr', amount: 1 }, 'Incremented by 1')}>+1</button>
                   <button className="btn btn-sm" disabled={busy} onClick={() => run({ key: keyName, op: 'decr', amount: 1 }, 'Decremented by 1')}>−1</button>
-                  <input className="incr-amount" type="number" value={incrAmount} onChange={(e) => setIncrAmount(e.target.value)} />
+                  <input
+                    className="incr-amount"
+                    type="number"
+                    aria-label="Increment or decrement amount"
+                    value={incrAmount}
+                    onChange={(e) => setIncrAmount(e.target.value)}
+                  />
                   <button className="btn btn-sm" disabled={busy} onClick={() => run({ key: keyName, op: 'incr', amount: parseInt(incrAmount, 10) || 1 }, `Incremented by ${parseInt(incrAmount, 10) || 1}`)}>+n</button>
                   <button className="btn btn-sm" disabled={busy} onClick={() => run({ key: keyName, op: 'decr', amount: parseInt(incrAmount, 10) || 1 }, `Decremented by ${parseInt(incrAmount, 10) || 1}`)}>−n</button>
                 </div>
@@ -350,6 +361,8 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
                     <button
                       className="icon-btn danger"
                       title="Remove element"
+                      aria-label={`Remove list element ${i}`}
+                      data-tooltip="Remove element"
                       disabled={busy}
                       onClick={() => run({ key: keyName, op: 'lrem', values: [v] }, `Removed "${v}" from list`)}
                     >
@@ -393,9 +406,12 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
                     <button
                       className="chip-x"
                       disabled={busy}
+                      data-tooltip="Remove member"
+                      aria-label={`Remove set member ${m}`}
+                      title={`Remove set member ${m}`}
                       onClick={() => run({ key: keyName, op: 'srem', values: [m] }, `Removed "${m}" from set`)}
                     >
-                      ×
+                      <CloseIcon size={12} />
                     </button>
                   </span>
                 ))}
@@ -429,6 +445,9 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
                     <span className="mono">{v}</span>
                     <button
                       className="icon-btn danger"
+                      title={`Delete hash field ${f}`}
+                      aria-label={`Delete hash field ${f}`}
+                      data-tooltip="Delete field"
                       disabled={busy}
                       onClick={() => run({ key: keyName, op: 'hdel', values: [f] }, `Deleted field "${f}"`)}
                     >
@@ -466,6 +485,9 @@ export default function ValueInspector({ connectionId, keyName, info, notify, on
                     <span className="score">{s.score}</span>
                     <button
                       className="icon-btn danger"
+                      title={`Remove sorted-set member ${s.member}`}
+                      aria-label={`Remove sorted-set member ${s.member}`}
+                      data-tooltip="Remove member"
                       disabled={busy}
                       onClick={() => run({ key: keyName, op: 'zrem', values: [s.member] }, `Removed "${s.member}"`)}
                     >

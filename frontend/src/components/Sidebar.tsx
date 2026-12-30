@@ -22,6 +22,7 @@ interface Props {
   collapsed: boolean;
   width: number;
   onResizeStart: (e: MouseEvent) => void;
+  onResizeAdjust: (delta: number) => void;
   onToggleCollapsed: () => void;
   onToggleTheme: () => void;
   onSelect: (id: number) => void;
@@ -41,6 +42,7 @@ export default function Sidebar({
   collapsed,
   width,
   onResizeStart,
+  onResizeAdjust,
   onToggleCollapsed,
   onToggleTheme,
   onSelect,
@@ -56,33 +58,50 @@ export default function Sidebar({
   if (collapsed) {
     return (
       <aside className="sidebar collapsed">
-        <button className="sidebar-toggle" title="Expand sidebar" onClick={onToggleCollapsed}>
+        <button
+          className="sidebar-toggle"
+          title="Expand sidebar"
+          aria-label="Expand sidebar"
+          data-tooltip="Expand sidebar"
+          onClick={onToggleCollapsed}
+        >
           <ChevronRightIcon size={18} />
         </button>
         <div className="brand-mark">
           <DatabaseIcon size={20} />
         </div>
-        <button className="icon-btn new-mini" title="New connection" onClick={onNew}>
+        <button className="icon-btn new-mini" title="New connection" aria-label="New connection" data-tooltip="New connection" onClick={onNew}>
           <PlusIcon size={18} />
         </button>
         <ul className="conn-list conn-list-mini">
           {pageConnections.map((c) => {
             const status = c.connectionStatus ?? 'DOWN';
             return (
-              <li
-                key={c.connectionId}
-                className={`conn-mini ${activeId === c.connectionId ? 'active' : ''}`}
-                title={`${c.connectionName} · ${c.host}:${c.port} · ${statusLabel[status] ?? status}`}
-                onClick={() => onSelect(c.connectionId)}
-              >
-                <span className="conn-avatar">{c.connectionName.charAt(0).toUpperCase()}</span>
-                <span className={`status-dot ${status.toLowerCase()}`} />
+              <li key={c.connectionId}>
+                <button
+                  type="button"
+                  className={`conn-mini ${activeId === c.connectionId ? 'active' : ''}`}
+                  title={`${c.connectionName} · ${c.host}:${c.port} · ${statusLabel[status] ?? status}`}
+                  aria-label={`Select ${c.connectionName}, ${c.host}:${c.port}, ${statusLabel[status] ?? status}`}
+                  aria-current={activeId === c.connectionId ? 'true' : undefined}
+                  data-tooltip={`${c.connectionName} · ${c.host}:${c.port}`}
+                  onClick={() => onSelect(c.connectionId)}
+                >
+                  <span className="conn-avatar" aria-hidden="true">{c.connectionName.charAt(0).toUpperCase()}</span>
+                  <span className={`status-dot ${status.toLowerCase()}`} aria-hidden="true" />
+                </button>
               </li>
             );
           })}
         </ul>
         <div className="sidebar-footer">
-          <button className="theme-toggle" title="Toggle theme" onClick={onToggleTheme}>
+          <button
+            className="theme-toggle"
+            title="Toggle theme"
+            aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            data-tooltip={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            onClick={onToggleTheme}
+          >
             {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
           </button>
         </div>
@@ -100,7 +119,13 @@ export default function Sidebar({
           <span className="brand-name">RedMo</span>
           <span className="brand-tag">Redis Manager</span>
         </div>
-        <button className="sidebar-toggle" title="Collapse sidebar" onClick={onToggleCollapsed}>
+        <button
+          className="sidebar-toggle"
+          title="Collapse sidebar"
+          aria-label="Collapse sidebar"
+          data-tooltip="Collapse sidebar"
+          onClick={onToggleCollapsed}
+        >
           <ChevronLeftIcon size={18} />
         </button>
       </div>
@@ -123,35 +148,35 @@ export default function Sidebar({
           {pageConnections.map((c) => {
             const status = c.connectionStatus ?? 'DOWN';
             return (
-              <li
-                key={c.connectionId}
-                className={`conn-item ${activeId === c.connectionId ? 'active' : ''}`}
-                onClick={() => onSelect(c.connectionId)}
-                title={`${statusLabel[status] ?? status} · ${c.host}:${c.port}`}
-              >
-                <span className={`status-dot ${status.toLowerCase()}`} />
-                <div className="conn-meta">
-                  <span className="conn-name">{c.connectionName}</span>
-                  <span className="conn-addr">{c.host}:{c.port}</span>
-                </div>
+              <li key={c.connectionId} className={`conn-item ${activeId === c.connectionId ? 'active' : ''}`}>
+                <button
+                  type="button"
+                  className="conn-open"
+                  onClick={() => onSelect(c.connectionId)}
+                  aria-current={activeId === c.connectionId ? 'true' : undefined}
+                >
+                  <span className={`status-dot ${status.toLowerCase()}`} aria-hidden="true" />
+                  <span className="conn-meta">
+                    <span className="conn-name">{c.connectionName}</span>
+                    <span className="conn-addr">{c.host}:{c.port}</span>
+                  </span>
+                </button>
                 <div className="conn-actions">
                   <button
                     className="icon-btn"
                     title="Edit"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onEdit(c);
-                    }}
+                    aria-label={`Edit connection ${c.connectionName}`}
+                    data-tooltip="Edit connection"
+                    onClick={() => onEdit(c)}
                   >
                     <PencilIcon size={15} />
                   </button>
                   <button
                     className="icon-btn danger"
                     title="Delete"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDelete(c);
-                    }}
+                    aria-label={`Delete connection ${c.connectionName}`}
+                    data-tooltip="Delete connection"
+                    onClick={() => onDelete(c)}
                   >
                     <TrashIcon size={15} />
                   </button>
@@ -169,12 +194,36 @@ export default function Sidebar({
       )}
 
       <div className="sidebar-footer">
-        <button className="theme-toggle" onClick={onToggleTheme}>
+        <button
+          className="theme-toggle"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          data-tooltip={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+        >
           {theme === 'dark' ? <SunIcon size={16} /> : <MoonIcon size={16} />}
           <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
         </button>
       </div>
-      <div className="sidebar-resize-handle" onMouseDown={onResizeStart} />
+      <div
+        className="sidebar-resize-handle"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize navigation panel"
+        aria-valuemin={180}
+        aria-valuemax={480}
+        aria-valuenow={Math.round(width)}
+        tabIndex={0}
+        onMouseDown={onResizeStart}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            onResizeAdjust(-16);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            onResizeAdjust(16);
+          }
+        }}
+      />
     </aside>
   );
 }

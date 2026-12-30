@@ -30,5 +30,9 @@ export function useResize(initial: number, min: number, max: number, direction: 
     document.addEventListener('mouseup', onUp);
   }
 
-  return { width, startDrag };
+  function adjust(delta: number) {
+    setWidth((current) => Math.min(max, Math.max(min, current + delta)));
+  }
+
+  return { width, startDrag, adjust };
 }

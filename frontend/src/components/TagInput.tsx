@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { CloseIcon } from './Icons';
 
 interface Props {
   values: string[];
@@ -53,9 +54,11 @@ export default function TagInput({
             className="tag-x"
             disabled={disabled}
             aria-label={`Remove ${v}`}
+            title={`Remove ${v}`}
+            data-tooltip={`Remove ${v}`}
             onClick={() => remove(i)}
           >
-            ×
+            <CloseIcon size={12} />
           </button>
         </span>
       ))}
@@ -65,6 +68,7 @@ export default function TagInput({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={values.length === 0 ? placeholder : ''}
+        aria-label={placeholder || 'Add item'}
       />
     </div>
   );

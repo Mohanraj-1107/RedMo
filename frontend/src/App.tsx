@@ -20,7 +20,8 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const { width: sidebarWidth, startDrag: startSidebarDrag } = useResize(264, 180, 480);
+  const { width: sidebarWidth, startDrag: startSidebarDrag, adjust: adjustSidebarWidth } = useResize(264, 180, 480);
+  const modalReturnFocus = useRef<HTMLElement | null>(null);
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       return localStorage.getItem('redmo-theme') === 'light' ? 'light' : 'dark';
@@ -38,6 +39,13 @@ export default function App() {
       /* ignore */
     }
   }, [theme]);
+
+  useEffect(() => {
+    if (!showModal && modalReturnFocus.current?.isConnected) {
+      modalReturnFocus.current.focus();
+      modalReturnFocus.current = null;
+    }
+  }, [showModal]);
 
   const notify = useCallback((type: ToastItem['type'], message: string) => {
     const id = ++toastId.current;
@@ -67,6 +75,12 @@ export default function App() {
   }, [refresh]);
 
   const active = connections.find((c) => c.connectionId === activeId) ?? null;
+
+  function openConnectionModal(connection: Connection | null) {
+    modalReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setEditing(connection);
+    setShowModal(true);
+  }
 
   async function handleConnect() {
     if (!active) return;
@@ -104,17 +118,12 @@ export default function App() {
         collapsed={collapsed}
         width={sidebarWidth}
         onResizeStart={startSidebarDrag}
+        onResizeAdjust={adjustSidebarWidth}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         onSelect={setActiveId}
-        onNew={() => {
-          setEditing(null);
-          setShowModal(true);
-        }}
-        onEdit={(c) => {
-          setEditing(c);
-          setShowModal(true);
-        }}
+        onNew={() => openConnectionModal(null)}
+        onEdit={(c) => openConnectionModal(c)}
         onDelete={handleDelete}
       />
 
@@ -129,10 +138,7 @@ export default function App() {
               <p>Manage your Redis connections and browse keys in one place.</p>
               <button
                 className="btn btn-primary"
-                onClick={() => {
-                  setEditing(null);
-                  setShowModal(true);
-                }}
+                onClick={() => openConnectionModal(null)}
               >
                 <ServerIcon size={16} /> Add your first connection
               </button>
@@ -150,7 +156,10 @@ export default function App() {
           <>
             <header className="main-header">
               <div className="main-title">
-                <span className={`status-dot ${active.connectionStatus === 'UP' ? 'up' : active.connectionStatus === 'ISSUE' ? 'issue' : 'down'}`} />
+                <span className={`connection-state ${active.connectionStatus === 'UP' ? 'up' : active.connectionStatus === 'ISSUE' ? 'issue' : 'down'}`}>
+                  <span className={`status-dot ${active.connectionStatus === 'UP' ? 'up' : active.connectionStatus === 'ISSUE' ? 'issue' : 'down'}`} />
+                  {active.connectionStatus === 'UP' ? 'Connected' : active.connectionStatus === 'ISSUE' ? 'Issue' : 'Disconnected'}
+                </span>
                 <h2>{active.connectionName}</h2>
                 <span className="muted addr">
                   {active.host}:{active.port}
@@ -163,14 +172,19 @@ export default function App() {
                 <button
                   className="icon-btn"
                   title="Edit connection"
-                  onClick={() => {
-                    setEditing(active);
-                    setShowModal(true);
-                  }}
+                  aria-label={`Edit connection ${active.connectionName}`}
+                  data-tooltip="Edit connection"
+                  onClick={() => openConnectionModal(active)}
                 >
                   <PencilIcon size={16} />
                 </button>
-                <button className="icon-btn danger" title="Delete connection" onClick={() => handleDelete(active)}>
+                <button
+                  className="icon-btn danger"
+                  title="Delete connection"
+                  aria-label={`Delete connection ${active.connectionName}`}
+                  data-tooltip="Delete connection"
+                  onClick={() => handleDelete(active)}
+                >
                   <TrashIcon size={16} />
                 </button>
               </div>

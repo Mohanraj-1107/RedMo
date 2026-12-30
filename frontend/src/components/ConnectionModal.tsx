@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { createConnection, updateConnection, testUnsaved, errorMessage } from '../api';
 import { CloseIcon, PlugIcon } from './Icons';
 import type { Connection, ConnectionInput } from '../types';
@@ -19,6 +20,32 @@ export default function ConnectionModal({ connection, onClose, onSaved, notify }
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  function handleDialogKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const focusable = Array.from(
+      e.currentTarget.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => !el.hasAttribute('hidden'));
+    if (focusable.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
 
   function buildInput(): ConnectionInput {
     return {
@@ -62,11 +89,18 @@ export default function ConnectionModal({ connection, onClose, onSaved, notify }
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="connection-modal-title"
+        onKeyDown={handleDialogKeyDown}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-head">
-          <h2>{connection ? 'Edit connection' : 'New connection'}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
+          <h2 id="connection-modal-title">{connection ? 'Edit connection' : 'New connection'}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="Close dialog" title="Close" data-tooltip="Close">
             <CloseIcon size={18} />
           </button>
         </div>
@@ -97,7 +131,7 @@ export default function ConnectionModal({ connection, onClose, onSaved, notify }
         </div>
 
         {testMsg && (
-          <div className={`test-result ${testMsg.ok ? 'ok' : 'bad'}`}>
+          <div className={`test-result ${testMsg.ok ? 'ok' : 'bad'}`} role={testMsg.ok ? 'status' : 'alert'} aria-live={testMsg.ok ? 'polite' : 'assertive'}>
             <PlugIcon size={15} /> {testMsg.text}
           </div>
         )}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { createKey, errorMessage } from '../api';
 import { CloseIcon, PlusIcon, TrashIcon } from './Icons';
 import type { KeyCreateInput, RedisType } from '../types';
@@ -37,6 +38,32 @@ export default function AddKeyModal({ connectionId, onClose, onCreated, notify }
   const [hashRows, setHashRows] = useState<HashRow[]>([{ field: '', value: '' }]);
   const [zsetRows, setZsetRows] = useState<ZsetRow[]>([{ member: '', score: '' }]);
   const [saving, setSaving] = useState(false);
+  function handleDialogKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const focusable = Array.from(
+      e.currentTarget.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => !el.hasAttribute('hidden'));
+    if (focusable.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
 
   function selectType(t: RedisType) {
     setType(t);
@@ -118,11 +145,18 @@ export default function AddKeyModal({ connectionId, onClose, onCreated, notify }
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal modal-wide"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-key-title"
+        onKeyDown={handleDialogKeyDown}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-head">
-          <h2>Add key</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
+          <h2 id="add-key-title">Add key</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="Close dialog" title="Close" data-tooltip="Close">
             <CloseIcon size={18} />
           </button>
         </div>
@@ -165,6 +199,9 @@ export default function AddKeyModal({ connectionId, onClose, onCreated, notify }
                     type="button"
                     className="icon-btn danger"
                     disabled={items.length === 1}
+                    aria-label={`Remove element row ${i + 1}`}
+                    title="Remove row"
+                    data-tooltip="Remove row"
                     onClick={() => setItems((prev) => prev.filter((_, j) => j !== i))}
                   >
                     <TrashIcon size={14} />
@@ -198,6 +235,9 @@ export default function AddKeyModal({ connectionId, onClose, onCreated, notify }
                     type="button"
                     className="icon-btn danger"
                     disabled={hashRows.length === 1}
+                    aria-label={`Remove hash field row ${i + 1}`}
+                    title="Remove row"
+                    data-tooltip="Remove row"
                     onClick={() => setHashRows((prev) => prev.filter((_, j) => j !== i))}
                   >
                     <TrashIcon size={14} />
@@ -232,6 +272,9 @@ export default function AddKeyModal({ connectionId, onClose, onCreated, notify }
                     type="button"
                     className="icon-btn danger"
                     disabled={zsetRows.length === 1}
+                    aria-label={`Remove sorted-set member row ${i + 1}`}
+                    title="Remove row"
+                    data-tooltip="Remove row"
                     onClick={() => setZsetRows((prev) => prev.filter((_, j) => j !== i))}
                   >
                     <TrashIcon size={14} />

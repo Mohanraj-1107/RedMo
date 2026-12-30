@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { listKeys, getKey, removeKey, deleteKeys, errorMessage } from '../api';
-import { RefreshIcon, SearchIcon, PlusIcon, FileIcon, TrashIcon, CheckSquareIcon } from './Icons';
+import { RefreshIcon, SearchIcon, PlusIcon, FileIcon, TrashIcon, CheckSquareIcon, CloseIcon } from './Icons';
 import AddKeyModal from './AddKeyModal';
 import ValueInspector from './ValueInspector';
 import Pagination from './Pagination';
@@ -27,7 +27,9 @@ export default function KeyBrowser({ connection, notify }: Props) {
   const [showAdd, setShowAdd] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedForDelete, setSelectedForDelete] = useState<Set<string>>(new Set());
-  const { width: keysWidth, startDrag: startKeysDrag } = useResize(340, 220, 720);
+  const addKeyTrigger = useRef<HTMLButtonElement>(null);
+  const restoreAddFocus = useRef(false);
+  const { width: keysWidth, startDrag: startKeysDrag, adjust: adjustKeysWidth } = useResize(340, 220, 720);
 
   const refreshKeys = useCallback(async () => {
     setLoadingKeys(true);
@@ -44,6 +46,13 @@ export default function KeyBrowser({ connection, notify }: Props) {
   useEffect(() => {
     void refreshKeys();
   }, [refreshKeys]);
+
+  useEffect(() => {
+    if (!showAdd && restoreAddFocus.current) {
+      restoreAddFocus.current = false;
+      addKeyTrigger.current?.focus();
+    }
+  }, [showAdd]);
 
   const term = search.trim().toLowerCase();
   const filtered = keys.filter((k) => {
@@ -149,6 +158,7 @@ export default function KeyBrowser({ connection, notify }: Props) {
             <SearchIcon size={15} />
             <input
               value={search}
+              aria-label="Search keys"
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(0);
@@ -156,14 +166,21 @@ export default function KeyBrowser({ connection, notify }: Props) {
               placeholder="Search keys…"
             />
             {search && (
-              <button className="search-clear" onClick={() => setSearch('')} aria-label="Clear search">
-                ×
+              <button
+                className="search-clear"
+                onClick={() => setSearch('')}
+                aria-label="Clear key search"
+                title="Clear search"
+                data-tooltip="Clear search"
+              >
+                <CloseIcon size={13} />
               </button>
             )}
           </div>
           <select
             className="type-filter"
             value={typeFilter}
+            aria-label="Filter keys by data type"
             onChange={(e) => {
               setTypeFilter(e.target.value);
               setPage(0);
@@ -180,6 +197,9 @@ export default function KeyBrowser({ connection, notify }: Props) {
           <button
             className={`icon-btn ${selectMode ? 'active' : ''}`}
             title={selectMode ? 'Exit select mode' : 'Select multiple keys'}
+            aria-label={selectMode ? 'Exit multiple key selection' : 'Select multiple keys'}
+            aria-pressed={selectMode}
+            data-tooltip={selectMode ? 'Exit selection mode' : 'Select multiple keys'}
             onClick={() => {
               setSelectMode((m) => {
                 if (m) setSelectedForDelete(new Set());
@@ -189,10 +209,17 @@ export default function KeyBrowser({ connection, notify }: Props) {
           >
             <CheckSquareIcon size={16} />
           </button>
-          <button className="icon-btn" title="Refresh" onClick={refreshKeys}>
+          <button className="icon-btn" title="Refresh keys" aria-label="Refresh keys" data-tooltip="Refresh keys" onClick={refreshKeys}>
             <RefreshIcon size={16} />
           </button>
-          <button className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}>
+          <button
+            ref={addKeyTrigger}
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              restoreAddFocus.current = true;
+              setShowAdd(true);
+            }}
+          >
             <PlusIcon size={14} /> Add
           </button>
         </div>
@@ -209,35 +236,41 @@ export default function KeyBrowser({ connection, notify }: Props) {
           </div>
         )}
 
-        {error && <div className="inline-error">{error}</div>}
+        {error && <div className="inline-error" role="alert">{error}</div>}
 
         <ul className="key-list">
-          {loadingKeys && <li className="muted key-empty">Loading…</li>}
+          {loadingKeys && <li className="muted key-empty" role="status" aria-live="polite">Loading keys…</li>}
           {!loadingKeys && keys.length === 0 && <li className="muted key-empty">No keys in this database.</li>}
           {!loadingKeys && keys.length > 0 && filtered.length === 0 && (
             <li className="muted key-empty">No keys match.</li>
           )}
           {pageKeys.map((k) => (
-            <li key={k.name} className={selected === k.name ? 'active' : ''} onClick={() => openKey(k.name)}>
+            <li key={k.name} className={selected === k.name ? 'active' : ''}>
               {selectMode && (
                 <input
                   type="checkbox"
                   className="key-check"
                   checked={selectedForDelete.has(k.name)}
                   onChange={(e) => toggleSelect(k.name, e.target.checked)}
-                  onClick={(e) => e.stopPropagation()}
+                  aria-label={`Select key ${k.name} for deletion`}
                 />
               )}
-              <FileIcon size={14} />
-              <span className="mono key-name">{k.name}</span>
-              <span className={`badge key-type type-${k.type}`}>{k.type}</span>
+              <button
+                type="button"
+                className="key-open"
+                onClick={() => openKey(k.name)}
+                aria-pressed={selected === k.name}
+              >
+                <FileIcon size={14} />
+                <span className="mono key-name">{k.name}</span>
+                <span className={`badge key-type type-${k.type}`}>{k.type}</span>
+              </button>
               <button
                 className="icon-btn danger key-del"
                 title="Delete key"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void handleDeleteFromList(k.name);
-                }}
+                aria-label={`Delete key ${k.name}`}
+                data-tooltip="Delete key"
+                onClick={() => void handleDeleteFromList(k.name)}
               >
                 <TrashIcon size={14} />
               </button>
@@ -253,7 +286,26 @@ export default function KeyBrowser({ connection, notify }: Props) {
         )}
       </div>
 
-      <div className="resize-handle" onMouseDown={startKeysDrag} />
+      <div
+        className="resize-handle"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize key list and value panel"
+        aria-valuemin={220}
+        aria-valuemax={720}
+        aria-valuenow={Math.round(keysWidth)}
+        tabIndex={0}
+        onMouseDown={startKeysDrag}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            adjustKeysWidth(-16);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            adjustKeysWidth(16);
+          }
+        }}
+      />
 
       <div className="value-col">
         {!selected && (
@@ -263,7 +315,7 @@ export default function KeyBrowser({ connection, notify }: Props) {
           </div>
         )}
 
-        {selected && loadingValue && <p className="muted value-loading">Loading value…</p>}
+        {selected && loadingValue && <p className="muted value-loading" role="status" aria-live="polite">Loading value…</p>}
 
         {selected && !loadingValue && info && (
           <ValueInspector

@@ -12,6 +12,8 @@ function base({ size = 18, ...rest }: IconProps): SVGProps<SVGSVGElement> {
     strokeWidth: 1.8,
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
+    'aria-hidden': true,
+    focusable: 'false',
     ...rest,
   };
 }

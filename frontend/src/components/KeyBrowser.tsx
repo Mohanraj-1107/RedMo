@@ -154,7 +154,7 @@ export default function KeyBrowser({ connection, notify }: Props) {
     <div className="browser" style={{ gridTemplateColumns: `${keysWidth}px 4px 1fr` }}>
       <div className="keys-col">
         <div className="keys-toolbar">
-          <div className="search-box">
+          <div className="search-box" role="search" aria-label="Key search">
             <SearchIcon size={15} />
             <input
               value={search}
@@ -162,6 +162,12 @@ export default function KeyBrowser({ connection, notify }: Props) {
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && search) {
+                  setSearch('');
+                  setPage(0);
+                }
               }}
               placeholder="Search keys…"
             />
@@ -223,6 +229,14 @@ export default function KeyBrowser({ connection, notify }: Props) {
             <PlusIcon size={14} /> Add
           </button>
         </div>
+
+        {!loadingKeys && (term || typeFilter) && (
+          <div className="search-result-count" role="status" aria-live="polite">
+            {filtered.length} {filtered.length === 1 ? 'key' : 'keys'}
+            {term ? ` matching “${search.trim()}”` : ''}
+            {typeFilter ? ` · ${typeFilter}` : ''}
+          </div>
+        )}
 
         {selectMode && selectedForDelete.size > 0 && (
           <div className="selection-bar">

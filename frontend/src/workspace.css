@@ -397,6 +397,20 @@ textarea::placeholder,
   border-radius: 6px;
 }
 
+.search-box:focus-within {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.search-result-count {
+  padding: 6px 12px 2px;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
 .search-box input {
   font-size: 0.78rem;
 }

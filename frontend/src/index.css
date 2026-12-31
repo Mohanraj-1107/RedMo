@@ -1346,6 +1346,7 @@ select option {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
+  margin-left: 0.55rem;
   cursor: pointer;
   accent-color: var(--accent);
 }

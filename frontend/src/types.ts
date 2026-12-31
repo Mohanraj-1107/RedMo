@@ -9,6 +9,7 @@ export interface Connection {
   connectionStatus: ConnectionStatus;
   createdOn?: number | null;
   modifiedOn?: number | null;
+  lastConnectedOn?: number | null;
 }
 
 export interface ConnectionInput {
@@ -39,6 +40,17 @@ export interface KeyInfo {
   value: KeyValue;
   ttl: number;
   size: number;
+}
+
+export interface RedisStats {
+  totalKeys: number;
+  usedMemoryBytes: number | null;
+  maxMemoryBytes: number | null;
+  sampledKeys: number;
+  sampleLimit: number;
+  scanComplete: boolean;
+  memoryUsageAvailable: boolean;
+  largestKeys: { name: string; type: string; memoryBytes: number }[];
 }
 
 export interface TestResult {

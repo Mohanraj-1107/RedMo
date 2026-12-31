@@ -91,6 +91,28 @@ export function PlugIcon(props: IconProps) {
   );
 }
 
+export function PlugOffIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 22v-5" />
+      <path d="M9 8V2M15 8V2" />
+      <path d="M18 8v3a6 6 0 0 1-12 0V8Z" />
+      <path d="m3 3 18 18" />
+    </svg>
+  );
+}
+
+export function ChartIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M3 3v16a2 2 0 0 0 2 2h16" />
+      <path d="M7 16v-5" />
+      <path d="M12 16V8" />
+      <path d="M17 16v-9" />
+    </svg>
+  );
+}
+
 export function CloseIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

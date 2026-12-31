@@ -4,14 +4,17 @@ import com.core.redmo.dto.KeyCreateRequest;
 import com.core.redmo.dto.KeyEntry;
 import com.core.redmo.dto.KeyMutationRequest;
 import com.core.redmo.dto.KeyValueResponse;
+import com.core.redmo.dto.RedisStatsResponse;
 import com.core.redmo.entity.Connections;
 import io.lettuce.core.KeyScanCursor;
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisFuture;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.ScanArgs;
 import io.lettuce.core.ScanCursor;
 import io.lettuce.core.ScoredValue;
 import io.lettuce.core.api.StatefulRedisConnection;
+import io.lettuce.core.api.async.RedisAsyncCommands;
 import io.lettuce.core.api.sync.RedisCommands;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,7 +22,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,6 +43,9 @@ import java.util.stream.Collectors;
  */
 @Service
 public class RedisService {
+
+	private static final int STATS_SCAN_LIMIT = 1000;
+	private static final int STATS_TOP_KEY_LIMIT = 5;
 
 	private final Map<Long, RedisClient> clients = new ConcurrentHashMap<>();
 
@@ -106,6 +114,99 @@ public class RedisService {
 			}
 			return entries;
 		});
+	}
+
+	/**
+	 * Collect exact key count and instance-wide memory information, then estimate
+	 * the largest keys by checking MEMORY USAGE on a bounded SCAN sample.
+	 */
+	public RedisStatsResponse getStats(Connections connection) {
+		try (StatefulRedisConnection<String, String> conn = clientFor(connection).connect()) {
+			RedisCommands<String, String> sync = conn.sync();
+			long totalKeys = sync.dbsize();
+			Map<String, Long> memoryInfo = parseInfoLongs(sync.info("memory"));
+			Long usedMemory = memoryInfo.get("used_memory");
+			Long maxMemory = memoryInfo.getOrDefault("maxmemory", 0L);
+			if (maxMemory != null && maxMemory == 0L) {
+				maxMemory = null;
+			}
+
+			Set<String> sampledNames = new LinkedHashSet<>();
+			ScanCursor cursor = ScanCursor.INITIAL;
+			boolean scanComplete = false;
+			int guard = 0;
+			while (sampledNames.size() < STATS_SCAN_LIMIT && guard++ < 10_000) {
+				KeyScanCursor<String> result = sync.scan(cursor, ScanArgs.Builder.limit(500));
+				boolean hitSampleLimit = false;
+				for (String name : result.getKeys()) {
+					sampledNames.add(name);
+					if (sampledNames.size() >= STATS_SCAN_LIMIT) {
+						hitSampleLimit = true;
+						break;
+					}
+				}
+				scanComplete = result.isFinished() && !hitSampleLimit;
+				if (result.isFinished() || hitSampleLimit) {
+					break;
+				}
+				cursor = ScanCursor.of(result.getCursor());
+			}
+
+			List<String> names = new ArrayList<>(sampledNames);
+			List<RedisStatsResponse.LargestKey> largestKeys = new ArrayList<>();
+			boolean memoryUsageAvailable = names.isEmpty();
+			if (!names.isEmpty()) {
+				RedisAsyncCommands<String, String> async = conn.async();
+				conn.setAutoFlushCommands(false);
+				List<RedisFuture<Long>> usageResults = new ArrayList<>(names.size());
+				List<RedisFuture<String>> typeResults = new ArrayList<>(names.size());
+				try {
+					for (String name : names) {
+						usageResults.add(async.memoryUsage(name));
+						typeResults.add(async.type(name));
+					}
+				} finally {
+					conn.flushCommands();
+					conn.setAutoFlushCommands(true);
+				}
+
+				for (int i = 0; i < usageResults.size(); i++) {
+					try {
+						Long bytes = usageResults.get(i).get();
+						String type = typeResults.get(i).get();
+						if (bytes != null && type != null && !"none".equalsIgnoreCase(type)) {
+							memoryUsageAvailable = true;
+							largestKeys.add(new RedisStatsResponse.LargestKey(names.get(i), type, bytes));
+						}
+					} catch (Exception ignored) {
+						// Older Redis versions or restricted ACLs may not allow MEMORY USAGE.
+					}
+				}
+			}
+			largestKeys.sort(Comparator.comparingLong(RedisStatsResponse.LargestKey::memoryBytes).reversed());
+			if (largestKeys.size() > STATS_TOP_KEY_LIMIT) {
+				largestKeys = new ArrayList<>(largestKeys.subList(0, STATS_TOP_KEY_LIMIT));
+			}
+
+			return new RedisStatsResponse(totalKeys, usedMemory, maxMemory, names.size(),
+					STATS_SCAN_LIMIT, scanComplete, memoryUsageAvailable, largestKeys);
+		}
+	}
+
+	private Map<String, Long> parseInfoLongs(String info) {
+		Map<String, Long> values = new HashMap<>();
+		for (String line : info.split("\\r?\\n")) {
+			int separator = line.indexOf(':');
+			if (separator <= 0) {
+				continue;
+			}
+			try {
+				values.put(line.substring(0, separator), Long.parseLong(line.substring(separator + 1).trim()));
+			} catch (NumberFormatException ignored) {
+				// Ignore INFO values that are not integer counters.
+			}
+		}
+		return values;
 	}
 
 	public KeyValueResponse getKey(Connections connection, String key) {

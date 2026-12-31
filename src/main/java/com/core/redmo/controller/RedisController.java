@@ -5,6 +5,7 @@ import com.core.redmo.dto.KeyCreateRequest;
 import com.core.redmo.dto.KeyEntry;
 import com.core.redmo.dto.KeyMutationRequest;
 import com.core.redmo.dto.KeyValueResponse;
+import com.core.redmo.dto.RedisStatsResponse;
 import com.core.redmo.entity.Connections;
 import com.core.redmo.service.ConnectionService;
 import com.core.redmo.service.RedisService;
@@ -48,6 +49,16 @@ public class RedisController {
 		body.put("status", "success");
 		body.put("keys", keys);
 		body.put("count", keys.size());
+		return ResponseEntity.ok(body);
+	}
+
+	@GetMapping("/stats")
+	public ResponseEntity<Map<String, Object>> getStats(@PathVariable Long connectionId) {
+		Connections connection = connectionService.getById(connectionId);
+		RedisStatsResponse stats = redisService.getStats(connection);
+		Map<String, Object> body = new HashMap<>();
+		body.put("status", "success");
+		body.put("stats", stats);
 		return ResponseEntity.ok(body);
 	}
 

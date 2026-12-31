@@ -120,6 +120,7 @@ public class ConnectionService {
 		try {
 			String pong = redisService.ping(connection);
 			connection.setConnectionStatus(ConnectionStatus.UP);
+			connection.setLastConnectedOn(System.currentTimeMillis());
 			connectionRepo.save(connection);
 			response.put("status", "success");
 			response.put("reachable", true);

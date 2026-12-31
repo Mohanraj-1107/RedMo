@@ -6,6 +6,7 @@ import type {
   KeyEntry,
   KeyInfo,
   KeyMutationInput,
+  RedisStats,
   TestResult,
 } from './types';
 
@@ -60,6 +61,11 @@ export async function listKeys(id: number, pattern?: string, limit = 1000): Prom
     params: { pattern: pattern || '*', limit },
   });
   return (data.keys as KeyEntry[]) ?? [];
+}
+
+export async function getRedisStats(id: number): Promise<RedisStats> {
+  const { data } = await http.get(`/connection/${id}/stats`);
+  return data.stats as RedisStats;
 }
 
 export async function getKey(id: number, key: string): Promise<KeyInfo> {

@@ -48,6 +48,9 @@ public class Connections {
 	@Column(name = "modified_on")
 	private Long modifiedOn;
 
+	@Column(name = "last_connected_on")
+	private Long lastConnectedOn;
+
 	@PrePersist
 	void onCreate() {
 		long now = System.currentTimeMillis();
@@ -124,6 +127,14 @@ public class Connections {
 
 	public void setModifiedOn(Long modifiedOn) {
 		this.modifiedOn = modifiedOn;
+	}
+
+	public Long getLastConnectedOn() {
+		return lastConnectedOn;
+	}
+
+	public void setLastConnectedOn(Long lastConnectedOn) {
+		this.lastConnectedOn = lastConnectedOn;
 	}
 
 	public ConnectionStatus getConnectionStatus() {

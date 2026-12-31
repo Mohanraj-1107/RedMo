@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Sidebar from './components/Sidebar';
 import ConnectionModal from './components/ConnectionModal';
 import KeyBrowser from './components/KeyBrowser';
+import StatsPage from './components/StatsPage';
 import ToastHost from './components/Toast';
 import type { ToastItem } from './components/Toast';
-import { PlugIcon, PencilIcon, TrashIcon, ServerIcon, DatabaseIcon } from './components/Icons';
+import { PlugIcon, PlugOffIcon, PencilIcon, TrashIcon, ServerIcon, DatabaseIcon, ChartIcon, FileIcon } from './components/Icons';
 import { listConnections, connect, deleteConnection, errorMessage } from './api';
 import { useResize } from './hooks/useResize';
 import type { Connection } from './types';
@@ -15,6 +16,9 @@ export default function App() {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [loading, setLoading] = useState(false);
   const [activeId, setActiveId] = useState<number | null>(null);
+  const [activePage, setActivePage] = useState<'keys' | 'stats'>('keys');
+  const [connectedId, setConnectedId] = useState<number | null>(null);
+  const [connectionIssueId, setConnectionIssueId] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Connection | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -75,6 +79,33 @@ export default function App() {
   }, [refresh]);
 
   const active = connections.find((c) => c.connectionId === activeId) ?? null;
+  const isConnected = active !== null && connectedId === active.connectionId;
+  const activeStatus = isConnected ? 'UP' : active && connectionIssueId === active.connectionId ? 'ISSUE' : 'DOWN';
+  const sidebarConnections = connections.map((connection) => ({
+    ...connection,
+    connectionStatus:
+      connection.connectionId === connectedId
+        ? 'UP' as const
+        : connection.connectionId === connectionIssueId
+          ? 'ISSUE' as const
+          : 'DOWN' as const,
+  }));
+
+  function selectConnection(connectionId: number) {
+    if (connectionId !== activeId) {
+      setConnectedId(null);
+      setConnectionIssueId(null);
+      setActivePage('keys');
+    }
+    setActiveId(connectionId);
+  }
+
+  function disconnect() {
+    setConnectedId(null);
+    setConnectionIssueId(null);
+    setActivePage('keys');
+    notify('info', 'Disconnected from Redis');
+  }
 
   function openConnectionModal(connection: Connection | null) {
     modalReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -87,9 +118,13 @@ export default function App() {
     setBusy(true);
     try {
       const r = await connect(active.connectionId);
+      setConnectedId(r.reachable ? active.connectionId : null);
+      setConnectionIssueId(r.reachable ? null : active.connectionId);
       notify(r.reachable ? 'success' : 'error', r.reachable ? `Connected to ${active.connectionName}` : `Connection failed: ${r.message ?? 'unreachable'}`);
       await refresh();
     } catch (e) {
+      setConnectedId(null);
+      setConnectionIssueId(active.connectionId);
       notify('error', errorMessage(e));
     } finally {
       setBusy(false);
@@ -101,7 +136,11 @@ export default function App() {
     try {
       await deleteConnection(c.connectionId);
       notify('success', 'Connection deleted');
-      if (activeId === c.connectionId) setActiveId(null);
+      if (activeId === c.connectionId) {
+        setActiveId(null);
+        setConnectedId(null);
+        setConnectionIssueId(null);
+      }
       await refresh();
     } catch (e) {
       notify('error', errorMessage(e));
@@ -111,7 +150,7 @@ export default function App() {
   return (
     <div className="shell">
       <Sidebar
-        connections={connections}
+        connections={sidebarConnections}
         activeId={activeId}
         loading={loading}
         theme={theme}
@@ -121,7 +160,7 @@ export default function App() {
         onResizeAdjust={adjustSidebarWidth}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        onSelect={setActiveId}
+        onSelect={selectConnection}
         onNew={() => openConnectionModal(null)}
         onEdit={(c) => openConnectionModal(c)}
         onDelete={handleDelete}
@@ -156,9 +195,9 @@ export default function App() {
           <>
             <header className="main-header">
               <div className="main-title">
-                <span className={`connection-state ${active.connectionStatus === 'UP' ? 'up' : active.connectionStatus === 'ISSUE' ? 'issue' : 'down'}`}>
-                  <span className={`status-dot ${active.connectionStatus === 'UP' ? 'up' : active.connectionStatus === 'ISSUE' ? 'issue' : 'down'}`} />
-                  {active.connectionStatus === 'UP' ? 'Connected' : active.connectionStatus === 'ISSUE' ? 'Issue' : 'Disconnected'}
+                <span className={`connection-state ${activeStatus === 'UP' ? 'up' : activeStatus === 'ISSUE' ? 'issue' : 'down'}`}>
+                  <span className={`status-dot ${activeStatus === 'UP' ? 'up' : activeStatus === 'ISSUE' ? 'issue' : 'down'}`} />
+                  {activeStatus === 'UP' ? 'Connected' : activeStatus === 'ISSUE' ? 'Connection issue' : 'Disconnected'}
                 </span>
                 <h2>{active.connectionName}</h2>
                 <span className="muted addr">
@@ -166,9 +205,29 @@ export default function App() {
                 </span>
               </div>
               <div className="main-actions">
-                <button className="btn btn-ghost" onClick={handleConnect} disabled={busy}>
-                  <PlugIcon size={15} /> {busy ? 'Connecting…' : 'Connect'}
-                </button>
+                {isConnected && activePage === 'keys' && (
+                  <button className="btn btn-ghost" onClick={() => setActivePage('stats')}>
+                    <ChartIcon size={15} /> Metrics
+                  </button>
+                )}
+                {isConnected && activePage === 'stats' && (
+                  <button className="btn btn-ghost" onClick={() => setActivePage('keys')}>
+                    <FileIcon size={15} /> Keys
+                  </button>
+                )}
+                {busy ? (
+                  <button className="btn btn-ghost" disabled>
+                    <PlugIcon size={15} /> Connecting…
+                  </button>
+                ) : isConnected ? (
+                  <button className="btn btn-ghost" onClick={disconnect}>
+                    <PlugOffIcon size={15} /> Disconnect
+                  </button>
+                ) : (
+                  <button className="btn btn-primary" onClick={handleConnect}>
+                    <PlugIcon size={15} /> Connect
+                  </button>
+                )}
                 <button
                   className="icon-btn"
                   title="Edit connection"
@@ -189,7 +248,23 @@ export default function App() {
                 </button>
               </div>
             </header>
-            <KeyBrowser key={active.connectionId} connection={active} notify={notify} />
+            {!isConnected ? (
+              <div className="empty-state hero connection-gate">
+                <div className="hero-icon">
+                  <DatabaseIcon size={38} />
+                </div>
+                <h2>{activeStatus === 'ISSUE' ? 'Connection needs attention' : 'Connect to Redis'}</h2>
+                <p>
+                  {activeStatus === 'ISSUE'
+                    ? 'The last connection attempt failed. Check the profile and try again.'
+                    : 'Selecting a saved profile does not connect to Redis. Click Connect above to browse keys and metrics.'}
+                </p>
+              </div>
+            ) : activePage === 'keys' ? (
+              <KeyBrowser key={active.connectionId} connection={active} notify={notify} />
+            ) : (
+              <StatsPage key={active.connectionId} connection={active} />
+            )}
           </>
         )}
       </main>
@@ -199,6 +274,10 @@ export default function App() {
           connection={editing}
           onClose={() => setShowModal(false)}
           onSaved={() => {
+            if (editing?.connectionId === activeId) {
+              setConnectedId(null);
+              setConnectionIssueId(null);
+            }
             setShowModal(false);
             void refresh();
           }}

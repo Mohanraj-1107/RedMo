@@ -15,11 +15,11 @@ function formatBytes(bytes: number | null): string {
   return `${(bytes / 1024 ** unitIndex).toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
 }
 
-function formatLastConnected(timestamp?: number | null): string {
-  if (!timestamp) return 'Not yet';
+function formatTimestamp(timestamp?: number | null): string {
+  if (!timestamp) return 'Never';
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
-    timeStyle: 'short',
+    timeStyle: 'medium',
   }).format(new Date(timestamp));
 }
 
@@ -27,12 +27,14 @@ export default function StatsPage({ connection }: Props) {
   const [stats, setStats] = useState<RedisStats | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
 
   const refreshStats = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       setStats(await getRedisStats(connection.connectionId));
+      setUpdatedAt(Date.now());
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -56,111 +58,125 @@ export default function StatsPage({ connection }: Props) {
 
   return (
     <div className="redis-stats-page" aria-busy={loading}>
-      <header className="stats-topbar">
-        <div className="stats-topbar-title">
-          <span className="status-dot up" aria-hidden="true" />
-          <h1>
+      <header className="stats-header">
+        <div>
+          <h1 className="stats-title">
             {connection.connectionName}
-            <span className="stats-topbar-host mono">{connection.host}:{connection.port}</span>
+            <span className="stats-title-host mono">{connection.host}:{connection.port}</span>
           </h1>
+          <p className="stats-header-meta">
+            Last updated {updatedAt ? formatTimestamp(updatedAt) : 'never'}
+          </p>
         </div>
-        <div className="stats-topbar-actions">
-          <button
-            type="button"
-            className="btn btn-ghost stats-refresh"
-            aria-label="Refresh Redis metrics"
-            onClick={() => void refreshStats()}
-            disabled={loading}
-          >
-            <RefreshIcon size={14} className={loading ? 'stats-refresh-icon is-loading' : 'stats-refresh-icon'} />
-            Refresh
-          </button>
-        </div>
+        <button
+          type="button"
+          className="btn btn-ghost stats-refresh"
+          aria-label="Refresh Redis metrics"
+          onClick={() => void refreshStats()}
+          disabled={loading}
+        >
+          <RefreshIcon size={14} className={loading ? 'stats-refresh-icon is-loading' : 'stats-refresh-icon'} />
+          Refresh
+        </button>
       </header>
 
       {error && <p className="redis-stats-error" role="alert">{error}</p>}
 
       {stats ? (
         <>
-          <div className="metrics-overview">
-            <section className="metric-tile tone-keys" aria-label="Total keys">
-              <p className="metric-eyebrow">Keys in database</p>
-              <strong className="metric-value">{stats.totalKeys.toLocaleString()}</strong>
-              <span className="metric-caption">live key count</span>
-            </section>
+          <div className="stats-summary">
+            <div className="stats-summary-cell">
+              <span className="stats-label">Keys</span>
+              <span className="stats-value">{stats.totalKeys.toLocaleString()}</span>
+              <span className="stats-note">in selected database</span>
+            </div>
 
-            <section className="metric-tile tone-memory" aria-label="Memory used">
-              <p className="metric-eyebrow">Memory used</p>
-              <strong className="metric-value">{formatBytes(stats.usedMemoryBytes)}</strong>
-              <span className="metric-caption">
-                {memoryPercent === null ? 'no maxmemory set' : `${memoryPercent}% of limit`}
+            <div className="stats-summary-cell">
+              <span className="stats-label">Memory used</span>
+              <span className="stats-value">{formatBytes(stats.usedMemoryBytes)}</span>
+              {memoryPercent !== null ? (
+                <div
+                  className="stats-bar"
+                  role="progressbar"
+                  aria-label="Redis memory limit used"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={memoryPercent}
+                >
+                  <span style={{ width: `${memoryPercent}%` }} />
+                </div>
+              ) : (
+                <span className="stats-note">no maxmemory set</span>
+              )}
+            </div>
+
+            <div className="stats-summary-cell">
+              <span className="stats-label">Memory limit</span>
+              {stats.maxMemoryBytes === null ? (
+                <span className="stats-value is-muted">Limit not configured</span>
+              ) : (
+                <span className="stats-value">{formatBytes(stats.maxMemoryBytes)}</span>
+              )}
+              <span className="stats-note">
+                {memoryPercent === null ? 'maxmemory is 0' : `${memoryPercent}% in use`}
               </span>
-            </section>
+            </div>
 
-            <section className="metric-tile tone-limit" aria-label="Memory limit">
-              <p className="metric-eyebrow">Memory limit</p>
-              <strong className="metric-value">{stats.maxMemoryBytes === null ? 'None' : formatBytes(stats.maxMemoryBytes)}</strong>
-              <span className="metric-caption">maxmemory setting</span>
-            </section>
-
-            <section className="metric-tile tone-largest" aria-label="Largest key">
-              <p className="metric-eyebrow">Largest key</p>
-              <strong className="metric-value">{topKey ? formatBytes(topKey.memoryBytes) : '—'}</strong>
-              <span className="metric-caption mono" title={topKey?.name}>
+            <div className="stats-summary-cell">
+              <span className="stats-label">Largest key</span>
+              <span className="stats-value">{topKey ? formatBytes(topKey.memoryBytes) : '—'}</span>
+              <span className="stats-note mono" title={topKey?.name}>
                 {topKey ? topKey.name : 'MEMORY USAGE unavailable'}
               </span>
-            </section>
+            </div>
           </div>
 
-          <section className="metrics-panel" aria-label="Connection info">
-            <div className="metrics-panel-head">
-              <h2 className="metrics-panel-title">Connection</h2>
+          <section className="stats-section" aria-label="Connection">
+            <div className="stats-section-head">
+              <h2 className="stats-section-title">Connection</h2>
             </div>
-            <div className="conn-facts">
-              <div className="conn-fact">
-                <span className="conn-fact-label">Host</span>
-                <span className="conn-fact-value mono">{connection.host}</span>
+            <dl className="stats-facts">
+              <div className="stats-fact">
+                <dt>Host</dt>
+                <dd className="mono">{connection.host}</dd>
               </div>
-              <div className="conn-fact">
-                <span className="conn-fact-label">Port</span>
-                <span className="conn-fact-value mono">{connection.port}</span>
+              <div className="stats-fact">
+                <dt>Port</dt>
+                <dd className="mono">{connection.port}</dd>
               </div>
-              <div className="conn-fact">
-                <span className="conn-fact-label">User</span>
-                <span className="conn-fact-value">{connection.redisUserName || 'default'}</span>
+              <div className="stats-fact">
+                <dt>User</dt>
+                <dd>{connection.redisUserName || 'default'}</dd>
               </div>
-              <div className="conn-fact">
-                <span className="conn-fact-label">Last connect</span>
-                <span className="conn-fact-value">{formatLastConnected(connection.lastConnectedOn)}</span>
+              <div className="stats-fact">
+                <dt>Last connected</dt>
+                <dd>{formatTimestamp(connection.lastConnectedOn)}</dd>
               </div>
-            </div>
+            </dl>
           </section>
 
-          <section className="metrics-panel top-keys-panel" aria-label="Top keys by memory">
-            <div className="metrics-panel-head">
-              <div className="top-keys-title">
-                <h2 className="metrics-panel-title">Top keys by memory</h2>
-                <p className="top-keys-subtitle">Biggest keys in this database, ranked by memory footprint</p>
-              </div>
+          <section className="stats-section" aria-label="Top keys by memory">
+            <div className="stats-section-head">
+              <h2 className="stats-section-title">Top keys by memory</h2>
               {stats.memoryUsageAvailable && (
-                <span className="top-keys-badge">
+                <span className="stats-section-note">
                   {stats.scanComplete
                     ? `All ${stats.sampledKeys.toLocaleString()} keys scanned`
-                    : `Sampled ${stats.sampledKeys.toLocaleString()} of ${stats.sampleLimit.toLocaleString()}`}
+                    : `Sampled ${stats.sampledKeys.toLocaleString()} of ${stats.sampleLimit.toLocaleString()} keys`}
                 </span>
               )}
             </div>
 
             {stats.memoryUsageAvailable && stats.largestKeys.length > 0 ? (
-              <div className="top-keys-table-wrap">
-                <table className="top-keys-table">
+              <div className="stats-table-wrap">
+                <table className="stats-table">
                   <thead>
                     <tr>
                       <th scope="col" className="col-rank">#</th>
                       <th scope="col">Key</th>
-                      <th scope="col">Type</th>
+                      <th scope="col" className="col-type">Type</th>
                       <th scope="col" className="col-size">Memory</th>
-                      <th scope="col" className="col-share">Relative size</th>
+                      <th scope="col" className="col-share">Relative</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -168,18 +184,16 @@ export default function StatsPage({ connection }: Props) {
                       const relativeSize = largestKeyBytes > 0 ? Math.max(4, (key.memoryBytes / largestKeyBytes) * 100) : 0;
                       return (
                         <tr key={key.name}>
-                          <td className="col-rank">
-                            <span className="top-key-rank mono">{index + 1}</span>
+                          <td className="col-rank">{index + 1}</td>
+                          <td className="stats-key-name mono" title={key.name}>{key.name}</td>
+                          <td className="col-type">
+                            <span className="stats-type">{key.type}</span>
                           </td>
-                          <td className="top-key-name mono" title={key.name}>{key.name}</td>
-                          <td>
-                            <span className={`stats-key-type type-${key.type}`}>{key.type}</span>
-                          </td>
-                          <td className="col-size top-key-size">{formatBytes(key.memoryBytes)}</td>
+                          <td className="col-size">{formatBytes(key.memoryBytes)}</td>
                           <td className="col-share">
-                            <span className="top-key-bar" aria-hidden="true">
+                            <div className="stats-bar" aria-hidden="true">
                               <span style={{ width: `${relativeSize}%` }} />
-                            </span>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -188,7 +202,7 @@ export default function StatsPage({ connection }: Props) {
                 </table>
               </div>
             ) : (
-              <div className="top-keys-empty">
+              <div className="stats-empty">
                 {stats.memoryUsageAvailable
                   ? 'No keys found in this database.'
                   : 'This Redis server may not support MEMORY USAGE, or the connection lacks permission for it.'}
